@@ -30,6 +30,9 @@ public class SubscriptionService {
     @Value("${paystack.secret-key}")
     private String paystackSecretKey;
 
+    @Value("${app.base-url:https://api.gnosis.app}")
+    private String appBaseUrl;
+
     private final RestClient restClient;
 
     public SubscriptionService(SubscriptionPlanRepository planRepository,
@@ -151,6 +154,7 @@ public class SubscriptionService {
         metadata.put("user_id", userId.toString());
         metadata.put("plan_code", planCode);
         body.put("metadata", metadata);
+        body.put("callback_url", appBaseUrl + "/api/v1/subscriptions/payment-callback?reference=" + reference);
 
         HttpHeaders headers = new HttpHeaders();
         headers.setContentType(MediaType.APPLICATION_JSON);
