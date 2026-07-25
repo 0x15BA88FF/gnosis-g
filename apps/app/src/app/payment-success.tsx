@@ -2,7 +2,7 @@ import React, { useEffect } from 'react';
 import { ActivityIndicator, Alert, Pressable, Text, View } from 'react-native';
 import { useRouter, useLocalSearchParams } from 'expo-router';
 import { useAuth } from '@/lib/auth-context';
-import { useVerifyPayment } from '@/lib/hooks/use-subscription';
+import { useQueryClient } from '@tanstack/react-query';
 import { cn } from '@/lib/utils';
 import { CheckCircle, AlertCircle, Loader2 } from 'lucide-react-native';
 
@@ -10,13 +10,13 @@ export default function PaymentSuccessScreen() {
   const router = useRouter();
   const { token } = useAuth();
   const { reference } = useLocalSearchParams<{ reference?: string }>();
-  const verifyMutation = useVerifyPayment(token);
+  const queryClient = useQueryClient();
 
   const [status, setStatus] = React.useState<'verifying' | 'success' | 'error'>('verifying');
   const [errorMessage, setErrorMessage] = React.useState<string | null>(null);
 
   useEffect(() => {
-    const verifyPayment = async () => {
+    const refreshSubscription = async () => {
       if (!reference) {
         setStatus('error');
         setErrorMessage('No payment reference provided');
@@ -24,19 +24,25 @@ export default function PaymentSuccessScreen() {
       }
 
       try {
-        await verifyMutation.mutateAsync(reference as string);
+        // Backend already verified payment in callback, just refresh subscription data
+        await queryClient.invalidateQueries({ queryKey: ['subscription'] });
+        await queryClient.invalidateQueries({ queryKey: ['orgs'] });
+        
+        // Wait a bit for queries to refresh
+        await new Promise(resolve => setTimeout(resolve, 1000));
+        
         setStatus('success');
         setTimeout(() => {
           router.replace('/(tabs)/settings' as never);
         }, 2000);
       } catch (e: any) {
         setStatus('error');
-        setErrorMessage(e.message || 'Payment verification failed');
+        setErrorMessage(e.message || 'Failed to refresh subscription');
       }
     };
 
-    verifyPayment();
-  }, [reference, verifyMutation, router]);
+    refreshSubscription();
+  }, [reference, queryClient, router]);
 
   if (status === 'verifying') {
     return (
