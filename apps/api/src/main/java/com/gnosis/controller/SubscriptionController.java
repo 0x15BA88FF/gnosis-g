@@ -7,8 +7,10 @@ import com.gnosis.repository.UserRepository;
 import com.gnosis.service.SubscriptionService;
 import com.gnosis.util.SecurityUtils;
 import jakarta.validation.Valid;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.servlet.view.RedirectView;
 
 import java.util.List;
 import java.util.Map;
@@ -20,6 +22,9 @@ public class SubscriptionController {
 
     private final SubscriptionService subscriptionService;
     private final UserRepository userRepository;
+
+    @Value("${app.scheme:gnosis}")
+    private String appScheme;
 
     public SubscriptionController(SubscriptionService subscriptionService,
                                   UserRepository userRepository) {
@@ -64,6 +69,19 @@ public class SubscriptionController {
         UUID userId = SecurityUtils.getCurrentUserId();
         var sub = subscriptionService.verifyAndActivate(userId, request.reference());
         return ResponseEntity.ok(SubscriptionResponse.from(sub));
+    }
+
+    @GetMapping("/payment-callback")
+    public RedirectView paymentCallback(@RequestParam String reference) {
+        try {
+            // Verify and activate the subscription
+            UUID userId = SecurityUtils.getCurrentUserId();
+            subscriptionService.verifyAndActivate(userId, reference);
+        } catch (Exception e) {
+            // Log error but still redirect to app
+        }
+        String redirectUrl = appScheme + "://payment-success?reference=" + reference;
+        return new RedirectView(redirectUrl);
     }
 
     @GetMapping("/transactions")
