@@ -14,7 +14,7 @@ import { ArrowLeft, Check, Crown, Zap, Building2, Star } from 'lucide-react-nati
 import * as WebBrowser from 'expo-web-browser';
 import { useAuth } from '@/lib/auth-context';
 import { cn } from '@/lib/utils';
-import { usePlans, useCurrentSubscription, useCheckout } from '@/lib/hooks';
+import { usePlans, useCurrentSubscription, useCheckout, useVerifyPayment } from '@/lib/hooks';
 import type { SubscriptionPlan } from '@/lib/api-types';
 
 const PLAN_ICONS: Record<string, typeof Star> = {
@@ -40,6 +40,7 @@ export default function SubscriptionScreen() {
   const { data: plans = [], isLoading: plansLoading, isError: plansError } = usePlans(token);
   const { data: current } = useCurrentSubscription(token);
   const checkoutMutation = useCheckout(token);
+  const verifyMutation = useVerifyPayment(token);
 
   const [selectedPlan, setSelectedPlan] = useState<string | null>(null);
   const [processing, setProcessing] = useState(false);
@@ -72,7 +73,23 @@ export default function SubscriptionScreen() {
             }
           }, 500);
         } else {
-          await WebBrowser.openBrowserAsync(result.authorizationUrl);
+          const redirectUrl = `gnosis://payment-success?reference=${result.reference}`;
+          const response = await WebBrowser.openAuthSessionAsync(
+            result.authorizationUrl,
+            redirectUrl
+          );
+          
+          if (response.type === 'success' && response.url) {
+            const match = response.url.match(/[?&]reference=([^&]+)/);
+            if (match) {
+              try {
+                await verifyMutation.mutateAsync(match[1]);
+                Alert.alert('Success', 'Your subscription has been activated!');
+              } catch (e: any) {
+                Alert.alert('Verification Failed', e.message || 'Could not verify payment');
+              }
+            }
+          }
           setProcessing(false);
           setSelectedPlan(null);
         }
