@@ -74,9 +74,8 @@ public class SubscriptionController {
     @GetMapping("/payment-callback")
     public RedirectView paymentCallback(@RequestParam String reference) {
         try {
-            // Verify and activate the subscription
-            UUID userId = SecurityUtils.getCurrentUserId();
-            subscriptionService.verifyAndActivate(userId, reference);
+            // Verify and activate the subscription using reference only
+            subscriptionService.verifyAndActivateByReference(reference);
         } catch (Exception e) {
             // Log error but still redirect to app
         }

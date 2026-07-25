@@ -288,6 +288,18 @@ public class SubscriptionService {
     }
 
     @Transactional
+    public void verifyAndActivateByReference(String paystackReference) {
+        PaymentTransaction txn = transactionRepository.findByPaystackReference(paystackReference)
+                .orElseThrow(() -> new ResourceNotFoundException("Transaction", paystackReference));
+        
+        if (PaymentTransaction.STATUS_SUCCESS.equals(txn.getStatus())) {
+            return; // Already verified
+        }
+        
+        verifyAndActivate(txn.getUser().getId(), paystackReference);
+    }
+
+    @Transactional
     public void cancelSubscription(UUID userId) {
         UserSubscription sub = subscriptionRepository.findByUserId(userId)
                 .filter(s -> UserSubscription.STATUS_ACTIVE.equals(s.getStatus()))
