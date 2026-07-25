@@ -8,7 +8,7 @@ import { CheckCircle, AlertCircle, Loader2 } from 'lucide-react-native';
 
 export default function PaymentSuccessScreen() {
   const router = useRouter();
-  const { token } = useAuth();
+  const { token, isLoading } = useAuth();
   const { reference } = useLocalSearchParams<{ reference?: string }>();
   const verifyMutation = useVerifyPayment(token);
 
@@ -16,9 +16,15 @@ export default function PaymentSuccessScreen() {
   const [errorMessage, setErrorMessage] = React.useState<string | null>(null);
 
   useEffect(() => {
-    if (!reference || status !== 'verifying') return;
+    // Wait for auth to load before verifying
+    if (isLoading || !reference || status !== 'verifying') return;
 
     const verifyPayment = async () => {
+      if (!token) {
+        setStatus('error');
+        setErrorMessage('Authentication required. Please log in again.');
+        return;
+      }
       try {
         await verifyMutation.mutateAsync(reference as string);
         setStatus('success');
@@ -32,7 +38,18 @@ export default function PaymentSuccessScreen() {
     };
 
     verifyPayment();
-  }, [reference, verifyMutation, router, status]);
+  }, [reference, verifyMutation, router, status, token, isLoading]);
+
+  if (isLoading) {
+    return (
+      <View style={cn('flex-1 bg-background items-center justify-center px-6')}>
+        <Loader2 size={48} strokeWidth={3} color="#e35d1e" className="animate-spin mb-6" />
+        <Text className="text-base font-sans font-medium text-foreground text-center">
+          Loading...
+        </Text>
+      </View>
+    );
+  }
 
   if (status === 'verifying') {
     return (

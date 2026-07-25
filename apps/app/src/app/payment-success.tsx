@@ -8,7 +8,7 @@ import { CheckCircle, AlertCircle, Loader2 } from 'lucide-react-native';
 
 export default function PaymentSuccessScreen() {
   const router = useRouter();
-  const { token } = useAuth();
+  const { token, isLoading } = useAuth();
   const { reference } = useLocalSearchParams<{ reference?: string }>();
   const queryClient = useQueryClient();
 
@@ -17,6 +17,8 @@ export default function PaymentSuccessScreen() {
 
   useEffect(() => {
     const refreshSubscription = async () => {
+      if (isLoading || !reference) return;
+      
       if (!reference) {
         setStatus('error');
         setErrorMessage('No payment reference provided');
@@ -33,7 +35,7 @@ export default function PaymentSuccessScreen() {
         
         setStatus('success');
         setTimeout(() => {
-          router.replace('/(tabs)/settings' as never);
+          router.replace('/(tabs)/profile' as never);
         }, 2000);
       } catch (e: any) {
         setStatus('error');

@@ -4,6 +4,8 @@ import com.gnosis.domain.*;
 import com.gnosis.exception.BadRequestException;
 import com.gnosis.exception.ResourceNotFoundException;
 import com.gnosis.repository.*;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.*;
 import org.springframework.stereotype.Service;
@@ -17,6 +19,7 @@ import java.util.*;
 @Service
 public class SubscriptionService {
 
+    private static final Logger log = LoggerFactory.getLogger(SubscriptionService.class);
     private static final String PAYSTACK_BASE_URL = "https://api.paystack.co";
     private static final int UNLIMITED = -1;
 
@@ -32,6 +35,12 @@ public class SubscriptionService {
 
     @Value("${app.base-url:https://api.gnosis.app}")
     private String appBaseUrl;
+
+    @Value("${demo.mode:false}")
+    private boolean demoMode;
+
+    @Value("${demo.auto-approve-payments:true}")
+    private boolean demoAutoApprovePayments;
 
     private final RestClient restClient;
 
@@ -199,6 +208,15 @@ public class SubscriptionService {
 
     @Transactional
     public UserSubscription verifyAndActivate(UUID userId, String paystackReference) {
+        PaymentTransaction txn = transactionRepository.findByPaystackReference(paystackReference)
+                .orElseThrow(() -> new ResourceNotFoundException("Transaction", paystackReference));
+
+        // Demo mode: auto-approve payment without calling Paystack
+        if (demoMode && demoAutoApprovePayments) {
+            log.info("Demo mode: auto-approving payment for reference {}", paystackReference);
+            return activateSubscriptionFromTransaction(txn);
+        }
+
         HttpHeaders headers = new HttpHeaders();
         headers.setBearerAuth(paystackSecretKey);
 
@@ -210,6 +228,13 @@ public class SubscriptionService {
                     .retrieve()
                     .toEntity(Map.class);
         } catch (org.springframework.web.client.HttpClientErrorException e) {
+            String errorBody = e.getResponseBodyAsString();
+            if (e.getStatusCode().value() == 400) {
+                throw new BadRequestException("Payment reference not found. The payment may not have been completed or was made with a different account.");
+            }
+            if (e.getStatusCode().value() == 401) {
+                throw new BadRequestException("Invalid Paystack credentials. Please check your API keys.");
+            }
             throw new BadRequestException("Payment verification failed: " + e.getStatusText());
         }
 
@@ -221,15 +246,62 @@ public class SubscriptionService {
         Map<String, Object> data = (Map<String, Object>) responseBody.get("data");
         String status = (String) data.get("status");
 
-        PaymentTransaction txn = transactionRepository.findByPaystackReference(paystackReference)
-                .orElseThrow(() -> new ResourceNotFoundException("Transaction", paystackReference));
-
         if (!"success".equals(status)) {
             txn.setStatus(PaymentTransaction.STATUS_FAILED);
             transactionRepository.save(txn);
             throw new BadRequestException("Payment was not successful: " + status);
         }
 
+        txn.setStatus(PaymentTransaction.STATUS_SUCCESS);
+        txn.setChannel((String) data.get("channel"));
+        txn.setPaidAt(Instant.now());
+
+        return activateSubscriptionFromData(txn, data);
+    }
+
+    private UserSubscription activateSubscriptionFromTransaction(PaymentTransaction txn) {
+        txn.setStatus(PaymentTransaction.STATUS_SUCCESS);
+        txn.setChannel("demo");
+        txn.setPaidAt(Instant.now());
+        transactionRepository.save(txn);
+
+        Map<String, Object> metadata = txn.getMetadata() != null ? parseMetadata(txn.getMetadata()) : new LinkedHashMap<>();
+        String resolvedPlanCode = (String) metadata.get("plan_code");
+        if (resolvedPlanCode == null) resolvedPlanCode = txn.getPlan().getCode();
+        final String planCode = resolvedPlanCode;
+
+        SubscriptionPlan plan = planRepository.findByCode(planCode)
+                .orElseThrow(() -> new ResourceNotFoundException("Plan", planCode));
+
+        User user = txn.getUser();
+
+        UserSubscription existingSub = subscriptionRepository.findByUserId(user.getId()).orElse(null);
+
+        UserSubscription sub;
+        if (existingSub != null) {
+            sub = existingSub;
+            sub.setPlan(plan);
+            sub.setStatus(UserSubscription.STATUS_ACTIVE);
+        } else {
+            sub = new UserSubscription(user, plan);
+        }
+
+        sub.setCurrentPeriodStart(Instant.now());
+        sub.setCurrentPeriodEnd(Instant.now().plus(30, ChronoUnit.DAYS));
+        sub.setCancelAtPeriodEnd(false);
+
+        subscriptionRepository.save(sub);
+
+        txn.setSubscription(sub);
+        transactionRepository.save(txn);
+
+        // Update mind storage quotas for all organizations the user owns
+        updateMindStorageQuotas(user.getId(), plan);
+
+        return sub;
+    }
+
+    private UserSubscription activateSubscriptionFromData(PaymentTransaction txn, Map<String, Object> data) {
         txn.setStatus(PaymentTransaction.STATUS_SUCCESS);
         txn.setChannel((String) data.get("channel"));
         txn.setPaidAt(Instant.now());
@@ -274,7 +346,23 @@ public class SubscriptionService {
         txn.setSubscription(sub);
         transactionRepository.save(txn);
 
+        // Update mind storage quotas for all organizations the user owns
+        updateMindStorageQuotas(user.getId(), plan);
+
         return sub;
+    }
+
+    private void updateMindStorageQuotas(UUID userId, SubscriptionPlan plan) {
+        List<OrgMembership> memberships = orgMembershipRepository.findByUserId(userId);
+        for (OrgMembership membership : memberships) {
+            if (OrgMembership.ROLE_OWNER.equals(membership.getRole())) {
+                UUID orgId = membership.getOrg().getId();
+                mindRepository.findByOrgIdAndDeletedAtIsNull(orgId).forEach(mind -> {
+                    mind.setStorageQuotaMb(plan.getMaxStorageMbPerMind());
+                    mindRepository.save(mind);
+                });
+            }
+        }
     }
 
     @Transactional

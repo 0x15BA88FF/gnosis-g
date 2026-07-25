@@ -57,6 +57,10 @@ paystack:
   public-key: ${PAYSTACK_PUBLIC_KEY:pk_test_placeholder}
   webhook-secret: ${PAYSTACK_WEBHOOK_SECRET:}
 
+demo:
+  mode: ${DEMO_MODE:false}
+  auto-approve-payments: ${DEMO_AUTO_APPROVE_PAYMENTS:true}
+
 app:
   scheme: ${APP_SCHEME:gnosis}
   base-url: ${APP_BASE_URL:https://api.gnosis.app}

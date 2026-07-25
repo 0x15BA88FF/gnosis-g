@@ -45,7 +45,10 @@ public class SecurityConfig {
                 .requestMatchers("/hello", "/api/v1/auth/register", "/api/v1/auth/login",
                         "/api/v1/auth/debug/**",
                         "/api/v1/webhooks/paystack",
-                        "/actuator/health", "/actuator/info")
+                        "/api/v1/subscriptions/payment-callback",
+                        "/actuator/health", "/actuator/info",
+                        "/assets/**", "/*.js", "/*.css", "/*.ico", "/*.png", "/*.svg", "/*.woff", "/*.woff2", "/*.ttf",
+                        "/", "/index.html")
                     .permitAll()
                 .anyRequest().authenticated()
             )
