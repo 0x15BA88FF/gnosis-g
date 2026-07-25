@@ -13,10 +13,16 @@
       "pnpm": "11.5.3",
       "android": {
         "buildType": "apk"
+      },
+      "env": {
+        "EXPO_PUBLIC_API_URL": "https://stellar-1.tail663970.ts.net"
       }
     },
     "production": {
-      "autoIncrement": true
+      "autoIncrement": true,
+      "env": {
+        "EXPO_PUBLIC_API_URL": "https://stellar-1.tail663970.ts.net"
+      }
     }
   },
   "submit": {

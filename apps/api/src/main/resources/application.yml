@@ -59,6 +59,7 @@ paystack:
 
 app:
   scheme: ${APP_SCHEME:gnosis}
+  base-url: ${APP_BASE_URL:https://api.gnosis.app}
 
 management:
   endpoints:

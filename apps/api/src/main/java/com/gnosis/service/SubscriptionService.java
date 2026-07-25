@@ -30,8 +30,8 @@ public class SubscriptionService {
     @Value("${paystack.secret-key}")
     private String paystackSecretKey;
 
-    @Value("${app.scheme:gnosis}")
-    private String appScheme;
+    @Value("${app.base-url:https://api.gnosis.app}")
+    private String appBaseUrl;
 
     private final RestClient restClient;
 
@@ -149,12 +149,12 @@ public class SubscriptionService {
         body.put("currency", plan.getCurrency());
         body.put("reference", reference);
         body.put("channels", List.of("card", "mobile_money"));
-        body.put("callback_url", appScheme + "://payment-success?reference=" + reference);
 
         Map<String, Object> metadata = new LinkedHashMap<>();
         metadata.put("user_id", userId.toString());
         metadata.put("plan_code", planCode);
         body.put("metadata", metadata);
+        body.put("callback_url", appBaseUrl + "/api/v1/subscriptions/payment-callback?reference=" + reference);
 
         HttpHeaders headers = new HttpHeaders();
         headers.setContentType(MediaType.APPLICATION_JSON);
