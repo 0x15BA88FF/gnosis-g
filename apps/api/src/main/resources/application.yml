@@ -57,6 +57,9 @@ paystack:
   public-key: ${PAYSTACK_PUBLIC_KEY:pk_test_placeholder}
   webhook-secret: ${PAYSTACK_WEBHOOK_SECRET:}
 
+app:
+  scheme: ${APP_SCHEME:gnosis}
+
 management:
   endpoints:
     web:

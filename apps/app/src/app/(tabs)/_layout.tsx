@@ -11,14 +11,18 @@ const TAB_ITEMS = [
   { name: 'profile', label: 'Profile', Icon: User },
 ] as const;
 
+const NON_TAB_ROUTES = ['payment-success'] as const;
+
+type TabName = typeof TAB_ITEMS[number]['name'] | 'notifications' | 'payment-success';
+
+export const FLOATING_TABBAR_HEIGHT = 64;
+
 type TabBarProps = {
   state: any;
   navigation: any;
   descriptors: any;
   insets: ReturnType<typeof useSafeAreaInsets>;
 };
-
-export const FLOATING_TABBAR_HEIGHT = 64;
 
 function TabBar({ state, navigation, descriptors, insets }: TabBarProps) {
   return (
@@ -98,7 +102,8 @@ export default function TabsLayout() {
       <Tabs.Screen name="orgs" />
       <Tabs.Screen name="search" />
       <Tabs.Screen name="profile" />
-      <Tabs.Screen name="notifications" options={{ href: false }} />
+      <Tabs.Screen name="notifications" options={{ href: null }} />
+      <Tabs.Screen name="payment-success" options={{ href: null }} />
     </Tabs>
   );
 }

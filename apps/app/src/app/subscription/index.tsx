@@ -14,7 +14,7 @@ import { ArrowLeft, Check, Crown, Zap, Building2, Star } from 'lucide-react-nati
 import * as WebBrowser from 'expo-web-browser';
 import { useAuth } from '@/lib/auth-context';
 import { cn } from '@/lib/utils';
-import { usePlans, useCurrentSubscription, useCheckout, useVerifyPayment } from '@/lib/hooks';
+import { usePlans, useCurrentSubscription, useCheckout } from '@/lib/hooks';
 import type { SubscriptionPlan } from '@/lib/api-types';
 
 const PLAN_ICONS: Record<string, typeof Star> = {
@@ -31,6 +31,8 @@ const PLAN_COLORS: Record<string, string> = {
   enterprise: '#059669',
 };
 
+WebBrowser.maybeCompleteAuthSession();
+
 export default function SubscriptionScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
@@ -38,7 +40,6 @@ export default function SubscriptionScreen() {
   const { data: plans = [], isLoading: plansLoading, isError: plansError } = usePlans(token);
   const { data: current } = useCurrentSubscription(token);
   const checkoutMutation = useCheckout(token);
-  const verifyMutation = useVerifyPayment(token);
 
   const [selectedPlan, setSelectedPlan] = useState<string | null>(null);
   const [processing, setProcessing] = useState(false);
@@ -66,34 +67,12 @@ export default function SubscriptionScreen() {
           const poll = setInterval(async () => {
             if (!popup || popup.closed) {
               clearInterval(poll);
-              try {
-                setProcessing(true);
-                await verifyMutation.mutateAsync(result.reference!);
-                Alert.alert('Success', 'Your subscription has been activated!');
-              } catch (e: any) {
-                Alert.alert('Verification Failed', e.message || 'Could not verify payment');
-              }
               setProcessing(false);
               setSelectedPlan(null);
             }
           }, 500);
         } else {
-          const response = await WebBrowser.openBrowserAsync(result.authorizationUrl);
-          if (response.type === 'cancel') {
-            setProcessing(false);
-            setSelectedPlan(null);
-            return;
-          }
-          const url = response.url || '';
-          const match = url.match(/[?&](?:trxref|reference)=([^&]+)/);
-          if (match) {
-            try {
-              await verifyMutation.mutateAsync(match[1]);
-              Alert.alert('Success', 'Your subscription has been activated!');
-            } catch (e: any) {
-              Alert.alert('Verification Failed', e.message || 'Could not verify payment');
-            }
-          }
+          await WebBrowser.openBrowserAsync(result.authorizationUrl);
           setProcessing(false);
           setSelectedPlan(null);
         }

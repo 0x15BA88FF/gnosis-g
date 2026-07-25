@@ -1,6 +1,7 @@
 import { Stack } from 'expo-router/stack';
 import { StatusBar } from 'expo-status-bar';
-import { View } from 'react-native';
+import { View, Linking } from 'react-native';
+import { useEffect } from 'react';
 import { PortalHost } from '@rn-primitives/portal';
 import { useFonts } from 'expo-font';
 import { PlusJakartaSans_400Regular } from '@expo-google-fonts/plus-jakarta-sans';
@@ -9,6 +10,7 @@ import { IBMPlexMono_400Regular } from '@expo-google-fonts/ibm-plex-mono';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { AuthProvider } from '@/lib/auth-context';
 import { queryClient } from '@/lib/query-client';
+import { router } from 'expo-router';
 
 export default function RootLayout() {
   const [loaded] = useFonts({
@@ -16,6 +18,34 @@ export default function RootLayout() {
     Lora: Lora_400Regular,
     'IBM Plex Mono': IBMPlexMono_400Regular,
   });
+
+  useEffect(() => {
+    const handleDeepLink = (event: { url: string }) => {
+      const url = event.url;
+      if (url.startsWith('gnosis://payment-success')) {
+        const params = new URL(url).searchParams;
+        const reference = params.get('reference');
+        if (reference) {
+          router.replace(`/payment-success?reference=${reference}` as never);
+        }
+      }
+    };
+
+    const subscription = Linking.addEventListener('url', handleDeepLink);
+    Linking.getInitialURL().then((url) => {
+      if (url && url.startsWith('gnosis://payment-success')) {
+        const params = new URL(url).searchParams;
+        const reference = params.get('reference');
+        if (reference) {
+          router.replace(`/payment-success?reference=${reference}` as never);
+        }
+      }
+    });
+
+    return () => {
+      subscription.remove();
+    };
+  }, []);
 
   if (!loaded) {
     return null;

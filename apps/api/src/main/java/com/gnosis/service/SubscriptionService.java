@@ -30,6 +30,9 @@ public class SubscriptionService {
     @Value("${paystack.secret-key}")
     private String paystackSecretKey;
 
+    @Value("${app.scheme:gnosis}")
+    private String appScheme;
+
     private final RestClient restClient;
 
     public SubscriptionService(SubscriptionPlanRepository planRepository,
@@ -146,6 +149,7 @@ public class SubscriptionService {
         body.put("currency", plan.getCurrency());
         body.put("reference", reference);
         body.put("channels", List.of("card", "mobile_money"));
+        body.put("callback_url", appScheme + "://payment-success?reference=" + reference);
 
         Map<String, Object> metadata = new LinkedHashMap<>();
         metadata.put("user_id", userId.toString());
